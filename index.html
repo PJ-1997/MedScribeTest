@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medical Scribe Typing Test</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --error: #ef4444;
+      --success: #22c55e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #020617, #0f172a);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app {
+      max-width: 900px;
+      width: 100%;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 24px 28px 28px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 1.8rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: #020617;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat .label {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .stat .value {
+      font-size: 1.4rem;
+      margin-top: 4px;
+    }
+
+    .prompt {
+      background: #020617;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+      line-height: 1.6;
+      font-size: 1.05rem;
+    }
+
+    .prompt span.correct { color: var(--success); }
+    .prompt span.incorrect { color: var(--error); text-decoration: underline; }
+    .prompt span.pending { color: var(--text); }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      resize: none;
+      border-radius: 12px;
+      border: 2px solid #020617;
+      padding: 14px;
+      font-size: 1rem;
+      font-family: inherit;
+      background: #020617;
+      color: var(--text);
+      outline: none;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+
+    .controls {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 16px;
+      gap: 12px;
+    }
+
+    button {
+      background: #020617;
+      color: var(--text);
+      border: 1px solid #1f2933;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    footer {
+      margin-top: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 700px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Medical Scribe Typing Test</h1>
+    <div class="subtitle">Practice writing HPI</div>
+
+    <div class="stats">
+      <div class="stat"><div class="label">WPM</div><div class="value" id="wpm">0</div></div>
+      <div class="stat"><div class="label">Accuracy</div><div class="value" id="accuracy">100%</div></div>
+      <div class="stat"><div class="label">Errors</div><div class="value" id="errors">0</div></div>
+    </div>
+
+    <div class="prompt" id="prompt"></div>
+
+    <textarea id="input" placeholder="Start typing here..."></textarea>
+
+    <div class="controls">
+      <button id="restart">Restart Test</button>
+    </div>
+
+    <footer>
+    </footer>
+  </div>
+
+  <script>
+    const PROMPTS = [
+      "Dove Smith is a 32 year old female complaining of a productive cough with dark green sputum which began 1 week ago. She noted having a fever of 102 F checked at home. She c/o shortness of breath that is chronic and worsening, as well as general myalgia. She has no chest pain, no swollen lymph nodes, no abdominal pain, no dysuria, no leg swelling, and no leg pain. This is her first time having these symptoms. She smokes 1 ppd. She has never been in prison, no recent travel, or known exposure to Tuberculosis.",
+      "John Doe is a 45 year old male presenting with acute onset chest pain radiating to the left arm for 2 hours. He reports mild shortness of breath and diaphoresis. He denies nausea, vomiting, palpitations, or syncope. He has a history of hypertension and hyperlipidemia. This is his first episode of such pain. He is a non-smoker with no recent travel or sick contacts.",
+      "Jane Lee is a 27 year old female with abdominal pain for 3 days, localized to the right lower quadrant. She reports decreased appetite and mild nausea. She has no vomiting, diarrhea, fever, or dysuria. No prior similar episodes. She is not on medications and has no significant past medical history. She does not smoke, drink, or use recreational drugs. No recent travel.",
+      "Mark Johnson is a 60 year old male with chronic shortness of breath worsening over the past month. He reports fatigue and mild cough, denies chest pain, hemoptysis, fever, or night sweats. Past medical history includes COPD and hypertension. This is the first time symptoms have acutely worsened. He quit smoking 10 years ago and has no recent travel or exposures.",
+      "Emily Davis is a 35 year old female presenting with right ankle pain after a twisting injury yesterday. She reports swelling and difficulty bearing weight. She denies numbness, tingling, or prior injuries. She has no significant past medical history. She does not smoke, drink, or take medications regularly. No recent travel or exposures."
+    ];
+
+    const promptEl = document.getElementById("prompt");
+    const inputEl = document.getElementById("input");
+    const wpmEl = document.getElementById("wpm");
+    const accuracyEl = document.getElementById("accuracy");
+    const errorsEl = document.getElementById("errors");
+    const restartBtn = document.getElementById("restart");
+
+    let prompt = "";
+
+    function pickPrompt() {
+      prompt = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+      renderPrompt("");
+    }
+
+    function renderPrompt(input) {
+      promptEl.innerHTML = "";
+      let errors = 0;
+
+      for (let i = 0; i < prompt.length; i++) {
+        const span = document.createElement("span");
+        if (i < input.length) {
+          if (input[i] === prompt[i]) {
+            span.className = "correct";
+          } else {
+            span.className = "incorrect";
+            errors++;
+          }
+          span.textContent = prompt[i];
+        } else {
+          span.className = "pending";
+          span.textContent = prompt[i];
+        }
+        promptEl.appendChild(span);
+      }
+
+      errorsEl.textContent = errors;
+      const totalTyped = input.length;
+      const correct = totalTyped - errors;
+      const accuracy = totalTyped > 0 ? Math.max(0, (correct / totalTyped) * 100) : 100;
+      accuracyEl.textContent = accuracy.toFixed(0) + "%";
+
+      const words = totalTyped / 5;
+      wpmEl.textContent = Math.round(words);
+    }
+
+    function resetTest() {
+      inputEl.value = "";
+      inputEl.disabled = false;
+      wpmEl.textContent = "0";
+      accuracyEl.textContent = "100%";
+      errorsEl.textContent = "0";
+      pickPrompt();
+    }
+
+    inputEl.addEventListener("input", () => {
+      renderPrompt(inputEl.value);
+    });
+
+    restartBtn.addEventListener("click", resetTest);
+
+    resetTest();
+  </script>
+</body>
+</html>
